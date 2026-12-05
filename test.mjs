@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { Rt950, CHANNEL_BYTES, parseChannels, encodeChannel, record, changedBlocks, changedChannels, keepEdits,
   fromChirpCsv, addChannels, toChirpCsv, toneText } from './rt950.js';
 import { FakeRadio } from './sim.js';
+import { LISTS, nearby } from './lists.js';
+import { readFileSync } from 'node:fs';
 
 function connect(radio) {
   const rt = new Rt950(radio, { quiet: 60 });
@@ -107,12 +109,27 @@ assert.equal(back.listenOnly, 0);
 const head = csv[0], row = (f, name, duplex = '+', comment = '') => `0,${name},${f},${duplex},5.000000,TSQL,88.5,127.3,023,NN,023,Tone->Tone,FM,5.00,,50W,"${comment}",,,,`;
 const list = fromChirpCsv([head, row('441.150000', 'KE2AEM'), row('443.300000', 'A long place name', '+', 'W2ABC near Bronx, New York'),
   row('441.150000', 'SAME'), row('51.620000', 'SIXM'), row('462.550000', 'GMRS', ''), ''].join('\r\n'));
-assert.deepEqual([list.channels.length, list.skipped, list.listenOnly], [4, 1, 1]);
-assert.deepEqual(list.channels.map(c => c.name), ['KE2AEM', 'W2ABC', 'SAME', 'GMRS']);
+assert.deepEqual([list.channels.length, list.skipped, list.listenOnly], [5, 0, 2]);
+assert.deepEqual(list.channels.map(c => c.name), ['KE2AEM', 'W2ABC', 'SAME', 'SIXM', 'GMRS']);
 const once = addChannels(base, list.channels, 64);
-assert.deepEqual([once.added, once.already, once.noRoom], [3, 1, 0]);
-assert.deepEqual(changedChannels(base, once.mem), [64, 65, 66]);
+assert.deepEqual([once.added, once.already, once.noRoom], [4, 1, 0]);
+assert.deepEqual(changedChannels(base, once.mem), [64, 65, 66, 67]);
 assert.equal(addChannels(once.mem, list.channels).added, 0);
 assert.throws(() => fromChirpCsv('a,b\r\n1,2\r\n'), /CHIRP/);
+
+// Ready-made lists fit the radio, and transmit only on the 2 m, 1.25 m and 70 cm calling frequencies.
+for (const l of LISTS) {
+  const { mem, added } = addChannels(new Uint8Array(CHANNEL_BYTES).fill(0xFF), l.channels);
+  assert.equal(added, l.channels.length, l.title);
+  assert.deepEqual(parseChannels({ mem }).map(c => [c.name, c.rx, c.tx]), l.channels.map(c => [c.name, c.rx, c.tx]));
+}
+assert.deepEqual(LISTS.flatMap(l => l.channels.filter(c => c.txOn).map(c => c.rx / 1e6)), [146.52, 223.5, 446]);
+assert.deepEqual([1, 7, 8, 14, 15, 22].map(n => LISTS.find(l => l.title === 'FRS / GMRS').channels[n - 1].rx / 1e6), [462.5625, 462.7125, 467.5625, 467.7125, 462.55, 462.725]);
+assert.deepEqual([23, 24, 26, 40].map(n => LISTS.find(l => l.title === 'CB').channels[n - 1].rx / 1e6), [27.255, 27.235, 27.265, 27.405]);
+
+const { rows } = JSON.parse(readFileSync(new URL('data/repeaters.json', import.meta.url)));
+const near = nearby(rows, 40.8, -73.9, 25, [0, 1]);
+assert.ok(near.length > 20 && near.every(c => c.away <= 25 && c.rx < 200e6 && (c.rx > 100e6) === c.txOn));
+addChannels(new Uint8Array(CHANNEL_BYTES).fill(0xFF), nearby(rows, 40.8, -73.9, 100, [0, 1, 2, 4]));
 
 console.log('All tests passed');

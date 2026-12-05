@@ -307,7 +307,8 @@ export function encodeChannel(c, old) {
   return b;
 }
 
-// US ham bands the radio covers. Imported channels outside them come in as listen-only.
+// US ham bands the radio is sold to transmit on. Imported channels outside them, 6 m
+// included, come in as listen-only.
 export const isHam = hz => [[144e6, 148e6], [222e6, 225e6], [420e6, 450e6]].some(([lo, hi]) => hz >= lo && hz <= hi);
 
 function csvRows(text) {
@@ -330,7 +331,7 @@ export function fromChirpCsv(text) {
   for (const r of rows) {
     const rx = Math.round(r.Frequency * 1e6), off = Math.round(r.Offset * 1e6) || 0;
     let tx = r.Duplex === 'off' ? null : { '+': rx + off, '-': rx - off, split: off }[r.Duplex] ?? rx;
-    if (!['FM', 'NFM', 'AM'].includes(r.Mode) || !(rx >= 64e6 && rx < 1000e6)) { skipped++; continue; }
+    if (!['FM', 'NFM', 'AM'].includes(r.Mode) || !(rx >= 18e6 && rx < 1000e6)) { skipped++; continue; }
     if (tx !== null && !isHam(tx)) { tx = null; listenOnly++; }
     const hz = f => ({ hz: (+f).toFixed(1) });
     const dcs = (code, i) => ({ dcs: code.padStart(3, '0'), pol: r.DtcsPolarity[i] === 'R' ? 'R' : 'N' });

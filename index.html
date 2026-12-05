@@ -4,16 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c0c0e">
-<title>Blue950</title>
+<title>Blue950: Bluetooth programming for the Radioddity Trivox and Radtel RT-950 Pro</title>
+<meta name="description" content="Program the Radioddity Trivox, Radtel RT-950 Pro and Bajeton BJ-9000 over Bluetooth, right from your browser. No cable needed.">
+<meta property="og:image" content="https://gonzalu.github.io/Blue950/docs/banner.png">
 <link rel="icon" href="data:,">
 <style>
-  :root { color-scheme: dark; --bg: #0c0c0e; --panel: #17171b; --line: #2c2c33; --text: #e8e8ea; --dim: #9a9aa4; --lcd: #ffb02e; --bad: #ff7a70; }
+  :root { color-scheme: dark; --bg: #0c0c0e; --panel: #17171b; --line: #2c2c33; --text: #e8e8ea; --dim: #9a9aa4; --lcd: #ffb02e; --bad: #ff7a70; --blue: #5aaaff; }
   * { box-sizing: border-box; }
-  body { margin: 0 auto; max-width: 760px; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, -apple-system, sans-serif;
+  body { margin: 0 auto; max-width: 1280px; background: radial-gradient(1100px 420px at 50% -120px, #17345a, transparent) no-repeat, var(--bg); color: var(--text); font: 16px/1.4 system-ui, -apple-system, sans-serif;
     padding: 0 max(12px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
   #top { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: max(12px, env(safe-area-inset-top)) 0 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  header, .row { display: flex; gap: 8px; align-items: center; }
-  h1 { font-size: 18px; letter-spacing: .06em; margin: 0 auto 0 0; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  a { color: var(--blue); }
+  h2 { font-size: 16px; margin: 0 auto 0 0; }
+  h3 { font-size: 13px; color: var(--dim); font-weight: 600; margin: 18px 0 8px; }
+  #hero { text-align: center; padding: max(22px, env(safe-area-inset-top)) 0 14px; }
+  #hero h1 { font-size: clamp(38px, 8vw, 58px); line-height: 1; letter-spacing: .01em; margin: 0; }
+  #hero h1 b { color: var(--blue); }
+  #hero p { margin: 10px auto 12px; color: #c6cbd6; text-wrap: balance; }
+  #hero ul { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; }
+  #hero li { border: 1px solid #2d4a70; background: #10203a; border-radius: 99px; padding: 3px 12px; font-size: 13px; color: #cfe3ff; }
+  #cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 20px; align-items: start; }
+  .side { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 14px; }
+  .side ol { padding-left: 1.3em; margin: 10px 0; }
+  .side li { margin: 7px 0; }
+  .side p { color: var(--dim); margin: 10px 0 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { padding: 6px 11px; font-size: 14px; background: var(--bg); }
+  .bands { display: flex; justify-content: space-between; }
+  .bands label { display: flex; align-items: center; gap: 5px; color: var(--text); font-size: 14px; }
+  .bands input { width: 17px; height: 17px; margin: 0; accent-color: var(--lcd); }
+  #near button { background: #143a68; border-color: #2d69ab; }
+  /* On a phone these open from the ⋯ menu and fill the screen. The quick start also shows until the first read. */
+  @media (max-width: 1099px) {
+    .side { display: none; }
+    .new #start { display: block; order: 1; }
+    .side.sheet { display: block; position: fixed; inset: 0; z-index: 5; border: 0; border-radius: 0; overflow: auto; overscroll-behavior: contain; font-size: 16px;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+    .side.sheet .chips button { padding: 10px 14px; font-size: 16px; }
+    .side:not(.sheet) .close { display: none; }
+  }
+  @media (min-width: 1100px) {
+    .close, #menu .phone { display: none; }
+    #cols { grid-template-columns: 250px minmax(0, 1fr) 300px; }
+    #editor { grid-column: 2; grid-row: 1; }
+    #find { grid-column: 3; grid-row: 1; }
+    .side { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  }
   button, input, select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; min-width: 0; }
   button { cursor: pointer; white-space: nowrap; }
   button:disabled { opacity: .45; cursor: default; }
@@ -32,7 +69,9 @@
   #list .edited { border-color: var(--lcd); }
   #list .edited .num { color: var(--lcd); }
   #list p { color: var(--dim); text-align: center; margin: 2rem 1rem; }
-  header { position: relative; }
+  .tools { position: relative; }
+  #read { flex: 1; }
+  #write { flex: 1; }
   #menu { position: absolute; right: 0; top: calc(100% + 6px); display: grid; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px #000a; }
   #menu[hidden] { display: none; }
   #menu button { text-align: left; }
@@ -50,16 +89,62 @@
   #del { margin-right: auto; color: var(--bad); }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; color: var(--dim); }
   summary { color: var(--dim); margin-top: 16px; }
+  #picker, #guide { width: min(94vw, 560px); }
+  dialog h2 { font-size: 19px; color: var(--text); margin: 0 0 4px; }
+  dialog h2 ~ p { color: var(--dim); font-size: 14px; margin: 0 0 10px; }
+  #picks { max-height: 50vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; }
+  #picks label { display: grid; grid-template-columns: 20px 1fr auto; gap: 0 10px; padding: 7px 10px; border-bottom: 1px solid var(--line); align-items: center; font-variant-numeric: tabular-nums; }
+  #picks input { width: 18px; height: 18px; accent-color: var(--lcd); margin: 0; }
+  #picks small { grid-column: 2 / -1; color: var(--dim); }
+  #picker .row { flex-wrap: wrap; }
+  #into { flex: 1 0 100%; }
+  #pickCancel { margin-left: auto; }
+  #guide dl { display: grid; grid-template-columns: minmax(0, 8em) minmax(0, 1fr); gap: 8px 12px; margin: 0 0 14px; font-size: 15px; }
+  #guide dt { color: var(--lcd); } #guide dd { margin: 0; }
 </style>
 </head>
 <body>
+<header id="hero">
+  <h1><b>Blue</b>950</h1>
+  <p>Program your radio over Bluetooth, right from your browser. No cable needed.</p>
+  <ul aria-label="Works with"><li>Radioddity Trivox<li>Radtel RT-950 Pro<li>Bajeton BJ-9000</ul>
+</header>
+<div id="cols">
+<section class="side" id="start"><div class="row"><h2>Quick start</h2><button class="close">Close</button></div>
+  <ol>
+    <li>Turn on the radio and its Bluetooth, and close the manufacturer’s phone app.
+    <li>Tap <b>Read radio</b> and choose <b>walkie-talkie</b>. It takes about two minutes.
+    <li>The first time, tap <b>⋯</b>, then <b>Save a backup</b>. That unlocks writing.
+    <li>Tap a channel to change it, or add new ones.
+    <li>Tap <b>Write</b>, and keep the radio close until it says <b>Done</b>.
+  </ol>
+  <p>Use Chrome or Edge, or <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener">Bluefy</a> on an iPhone or iPad. It’s for the radio’s original firmware.</p>
+  <p><a href="?demo">Try it with a pretend radio</a> · <a href="https://github.com/gonzalu/Blue950" target="_blank" rel="noopener">Help and source code</a></p>
+</section>
+<section class="side" id="find"><div class="row"><h2>Find channels</h2><button class="close">Close</button></div>
+  <h3>Repeaters near you</h3>
+  <form id="near">
+    <label>ZIP code<input name="zip" inputmode="numeric" maxlength="5" autocomplete="postal-code" required pattern="[0-9]{5}" title="Five digits"></label>
+    <label>Within<select name="miles"><option value="10">10 miles<option value="25" selected>25 miles<option value="50">50 miles<option value="100">100 miles</select></label>
+    <div class="wide bands"><label><input type="checkbox" value="0">6 m</label><label><input type="checkbox" value="1" checked>2 m</label><label><input type="checkbox" value="2" checked>1.25 m</label><label><input type="checkbox" value="4" checked>70 cm</label></div>
+    <button class="wide">Find repeaters</button>
+  </form>
+  <p id="nearNote" role="status"></p>
+  <p>For the fullest list, export a CHIRP file from <a href="https://www.repeaterbook.com/" target="_blank" rel="noopener">RepeaterBook</a>, then tap <b>⋯</b> and <b>Add channels from a CSV</b>.</p>
+  <h3>Ready-made lists</h3>
+  <div class="chips" id="lists"></div>
+  <h3>Tune by hand</h3>
+  <div class="chips" id="guides"></div>
+</section>
+<div id="editor">
 <div id="top">
-  <header>
-    <h1>Blue950</h1>
+  <div class="row tools">
     <button id="read">Read radio</button>
     <button id="write" disabled>Write</button>
     <button id="more" aria-label="More" aria-expanded="false">⋯</button>
     <div id="menu" hidden>
+      <button class="phone" data-open="find">Find channels…</button>
+      <button class="phone" data-open="start">Quick start</button>
       <button id="backup">Save a backup</button>
       <button id="restore">Channels from a backup…</button>
       <button id="import">Add channels from a CSV…</button>
@@ -69,7 +154,7 @@
       <button id="layout"></button>
       <button id="savelog">Save the log</button>
     </div>
-  </header>
+  </div>
   <div id="status" role="status">Turn on the radio and its Bluetooth, close the phone app, then tap Read radio.</div>
   <progress id="bar" value="0" max="1" hidden aria-label="Progress"></progress>
   <div class="row">
@@ -80,6 +165,8 @@
 </div>
 <main id="list"></main>
 <details><summary>Log</summary><pre id="log"></pre></details>
+</div>
+</div>
 <input type="file" id="file" hidden>
 
 <dialog id="dlg"><form id="form" novalidate>
@@ -98,10 +185,18 @@
   <div class="row wide"><button type="button" id="del">Delete</button><button type="button" id="cancel">Cancel</button><button class="on">Save</button></div>
 </form></dialog>
 
+<dialog id="picker">
+  <h2></h2><p></p>
+  <div id="picks"></div>
+  <div class="row"><select id="into" aria-label="Where they go"></select><button id="pickCancel">Cancel</button><button id="pickAdd" class="on" autofocus></button></div>
+</dialog>
+<dialog id="guide"><h2></h2><p></p><dl></dl><p>Tune these on the radio’s own radio screen. It has separate memories that Blue950 can’t load.</p><div class="row"><button id="guideClose">Close</button></div></dialog>
+
 <script type="module">
 // Bump ?v= whenever rt950.js changes, or a browser may pair the old one with this page.
 import { Rt950, CHANNELS, CHANNEL_BYTES, CHANNEL_SIZE, DCS, record, isEmpty, isHam, changedBlocks, changedChannels, keepEdits,
-  parseChannels, encodeChannel, fromChirpCsv, addChannels, toChirpCsv, toneText } from './rt950.js?v=1';
+  parseChannels, encodeChannel, fromChirpCsv, addChannels, toChirpCsv, toneText } from './rt950.js?v=2';
+import { LISTS, GUIDE, nearby } from './lists.js?v=1';
 
 const $ = id => document.getElementById(id);
 const f = $('form').elements;
@@ -290,6 +385,8 @@ function render() {
   $('write').textContent = edits.length ? `Write ${edits.length}` : 'Write';
   $('write').classList.toggle('on', !$('write').disabled);
   $('layout').textContent = perZone === 99 ? 'Zones: 10 of 99 (firmware 0.24+)' : 'Zones: 15 of 64 (older firmware)';
+  $('read').classList.toggle('on', !s && !working);
+  document.body.classList.toggle('new', !s);
   $('list').inert = working;
   if (!s) return;
 
@@ -314,6 +411,7 @@ $('search').oninput = $('zone').onchange = render;
 function zones() {
   const n = Math.ceil(CHANNELS / perZone), opts = [...Array(n).keys()].map(i => new Option(`Zone ${i + 1}`, i + 1));
   f.zone.replaceChildren(...opts.map(o => o.cloneNode(true)));
+  $('into').replaceChildren(new Option('First empty channels', 0), ...opts.map(o => new Option(`From ${o.text.toLowerCase()}`, o.value)));
   $('zone').replaceChildren(new Option('All zones', 0), ...opts);
 }
 
@@ -357,7 +455,7 @@ function check() {
   f.tx.parentElement.style.visibility = kind === 'same' || kind === 'off' ? 'hidden' : '';
   $('txLabel').textContent = kind === 'other' ? 'Transmit (MHz)' : 'Offset (MHz)';
   $('warn').className = 'wide';
-  $('warn').textContent = tx && !isHam(tx) ? 'This transmits outside the US ham bands. Choose Off unless you’re licensed for it with this radio.' : '';
+  $('warn').textContent = tx && !isHam(tx) ? 'This transmits outside the 2 m, 1.25 m and 70 cm ham bands. Choose Off unless you’re licensed for it with this radio.' : '';
 }
 $('form').oninput = e => {
   if (e.target === f.txKind) {
@@ -406,10 +504,12 @@ $('more').onclick = e => { e.stopPropagation(); menu($('menu').hidden); };
 document.addEventListener('click', () => menu(false));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
 
-// Phones get the share sheet (a download link does nothing in Bluefy); computers get a download.
+// iPhones and iPads get the share sheet, because a download link does nothing in Bluefy.
+// Everything else downloads: Chrome and Edge refuse to share a .bin.
+const APPLE_TOUCH = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
 async function saveFile(data, ext) {
   const file = new File([data], `blue950_${new Date().toLocaleString('sv').replace(' ', '_').replace(/:/g, '-')}.${ext}`);
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+  if (APPLE_TOUCH && navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return true; }
     catch (e) { if (e.name !== 'AbortError') status(`Saving failed: ${e.message}`, true); return false; }
   }
@@ -446,8 +546,82 @@ $('import').onclick = () => pick('.csv,text/csv', async file => {
   const { mem, added, already, noRoom } = addChannels(s.mem, channels, z ? (z - 1) * perZone : 0);
   s.mem = mem;
   done([`Added ${count(added)}.`, already && `${already} already here or repeated.`, skipped && `${skipped} the radio can’t receive.`,
-    listenOnly && `${listenOnly} outside the US ham bands, so listen only.`, noRoom && `${noRoom} didn’t fit.`].filter(Boolean).join(' '));
+    listenOnly && `${listenOnly} outside the 2 m, 1.25 m and 70 cm ham bands, so listen only.`, noRoom && `${noRoom} didn’t fit.`].filter(Boolean).join(' '));
 });
+
+// ---- Finding channels ----
+let offered = [];
+const ticks = () => [...$('picks').querySelectorAll('input')];
+function countPicks() {
+  const n = ticks().filter(t => t.checked).length;
+  $('pickAdd').textContent = s ? `Add ${count(n)}` : 'Read the radio first';
+  $('pickAdd').disabled = !s || !n || working;
+}
+function offer(title, note, channels) {
+  offered = channels;
+  $('picker').querySelector('h2').textContent = title;
+  $('picker').querySelector('p').textContent = note;
+  $('picks').replaceChildren(...channels.map(c => {
+    const row = document.createElement('label'), add = (tag, props) => row.appendChild(Object.assign(document.createElement(tag), props));
+    add('input', { type: 'checkbox', checked: true });
+    add('span', { textContent: c.name });
+    add('span', { textContent: mhz(c.rx) });
+    if (c.city !== undefined) add('small', { textContent: [c.city, `${Math.round(c.away)} mi`, c.txTone && `tone ${c.txTone.hz}`, !c.txOn && 'listen only'].filter(Boolean).join(' · ') });
+    return row;
+  }));
+  $('into').value = $('zone').value;
+  countPicks();
+  $('picker').showModal();
+  $('picks').scrollTop = 0;
+}
+$('picks').onchange = countPicks;
+$('pickCancel').onclick = () => $('picker').close();
+$('pickAdd').onclick = () => {
+  const on = ticks(), z = +$('into').value;
+  const { mem, added, already, noRoom } = addChannels(s.mem, offered.filter((_, i) => on[i].checked), z ? (z - 1) * perZone : 0);
+  s.mem = mem;
+  $('picker').close();
+  sheet();
+  done([`Added ${count(added)}.`, already && `${already} already here or repeated.`, noRoom && `${noRoom} didn’t fit.`, added && (s.backedUp ? 'Tap Write to send them to the radio.' : 'To write them, first read the radio and save a backup.')].filter(Boolean).join(' '));
+};
+
+const chip = (text, onclick) => Object.assign(document.createElement('button'), { textContent: text, onclick });
+$('lists').append(...LISTS.map(l => chip(l.title, () => offer(l.title, `${l.note}${l.channels.some(c => c.txOn) ? '' : ' Listen only.'}`, l.channels))));
+$('guides').append(...GUIDE.map(([title, note, rows]) => chip(title, () => {
+  const g = $('guide');
+  g.querySelector('h2').textContent = title;
+  g.querySelector('p').textContent = note;
+  g.querySelector('dl').replaceChildren(...rows.flatMap(r => r.map((text, i) => Object.assign(document.createElement(i ? 'dd' : 'dt'), { textContent: text }))));
+  g.showModal();
+})));
+$('guideClose').onclick = () => $('guide').close();
+
+let repeaters = null;
+$('near').onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target, note = t => { $('nearNote').textContent = t; }, go = form.querySelector('button');
+  const bands = [...form.querySelectorAll('.bands input:checked')].map(b => +b.value), zip = form.elements.zip.value, miles = +form.elements.miles.value;
+  if (!bands.length) return note('Choose at least one band.');
+  go.disabled = true;
+  note('Looking…');
+  try {
+    const at = await fetch(`https://api.zippopotam.us/us/${zip}`);
+    if (at.status === 404) throw new Error('That ZIP code wasn’t found. Try one nearby.');
+    if (!at.ok) throw new Error('The ZIP code lookup isn’t answering. Try again later.');
+    const [place] = (await at.json()).places;
+    repeaters ??= await (await fetch('data/repeaters.json')).json();
+    const found = nearby(repeaters.rows, +place.latitude, +place.longitude, miles, bands);
+    note(found.length ? '' : 'None found. Try a wider search.');
+    if (found.length) offer(`${found.length} repeater${found.length === 1 ? '' : 's'} near ${place['place name']}`, `Nearest first, from Hearham’s open list (${repeaters.updated}). Check a repeater’s details before you rely on it.`, found);
+  } catch (err) { note(err instanceof TypeError ? 'Couldn’t look that up. Check your internet connection.' : err.message); }
+  finally { go.disabled = false; }
+};
+
+// Opens a side panel over the page on a phone. With no name, closes whichever is open.
+function sheet(id) { for (const p of document.querySelectorAll('.side')) p.classList.toggle('sheet', p.id === id); }
+for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => sheet(b.dataset.open);
+for (const b of document.querySelectorAll('.close')) b.onclick = () => sheet();
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) sheet(); });
 
 zones();
 render();
