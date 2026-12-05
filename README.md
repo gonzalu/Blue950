@@ -1,5 +1,7 @@
 # Blue950
 
+<p align="center"><img src="docs/banner.png" width="820" alt="Blue950: program the Radtel RT-950 Pro and Radioddity Trivox over Bluetooth"></p>
+
 Program the **Radtel RT-950 Pro** and **Radioddity Trivox** over Bluetooth, right
 from your browser. Read the radio's channels, change them on your phone or PC,
 and write them back. No cable, no account.
@@ -9,6 +11,14 @@ and write them back. No cable, no account.
 These radios share the same hardware, as does the Bajeton BJ-9000, but only the
 Trivox has been tested. Blue950 is for the original firmware, not for Ferrite,
 nicFW or other replacements.
+
+<p align="center">
+  <img src="docs/demo.gif" width="270" alt="Renaming a channel, setting it to low power, then writing the changes to the radio">
+  &nbsp;
+  <img src="docs/channels.png" width="270" alt="The channel list, with two changed channels outlined and a Write 2 button">
+  &nbsp;
+  <img src="docs/edit.png" width="270" alt="Editing a channel: name, frequencies, offset, tones, power, zone and scan">
+</p>
 
 ## Where it runs
 
@@ -36,6 +46,9 @@ Edits stay on your device until you write them, even if you close the page.
 - **Add a list of repeaters:** export a CSV from CHIRP or RepeaterBook, then
   **⋯ → Add channels from a CSV**. They go into empty channels. Choose a zone
   first to start there.
+
+  <img src="docs/import.png" width="270" alt="434 New York repeaters added from a CSV, outlined until they're written">
+
 - **Go back:** **⋯ → Undo the last write** or **Channels from a backup**, then
   **Write**.
 - **Zones look wrong?** Check the firmware version under **Menu › About** on the
@@ -43,6 +56,8 @@ Edits stay on your device until you write them, even if you close the page.
 
 Channels from a CSV that would transmit outside the US ham bands come in as
 listen-only. You're responsible for transmitting only where you're licensed to.
+
+<p align="center"><img src="docs/desktop.png" width="720" alt="Blue950 on a computer, searching for 147"></p>
 
 ## How it keeps the radio safe
 
