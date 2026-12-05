@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0e">
+<title>Blue950</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; --bg: #0c0c0e; --panel: #17171b; --line: #2c2c33; --text: #e8e8ea; --dim: #9a9aa4; --lcd: #ffb02e; --bad: #ff7a70; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 760px; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, -apple-system, sans-serif;
+    padding: 0 max(12px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  #top { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: max(12px, env(safe-area-inset-top)) 0 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  header, .row { display: flex; gap: 8px; align-items: center; }
+  h1 { font-size: 18px; letter-spacing: .06em; margin: 0 auto 0 0; }
+  button, input, select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; min-width: 0; }
+  button { cursor: pointer; white-space: nowrap; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.on { background: #3a2a0a; border-color: var(--lcd); color: var(--lcd); font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--lcd); outline-offset: 1px; }
+  #status { background: #000; border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; color: var(--lcd); }
+  #status.err { color: var(--bad); }
+  progress { width: 100%; height: 6px; accent-color: var(--lcd); }
+  #search { flex: 1; }
+  #list { display: grid; gap: 6px; }
+  #list button { display: grid; grid-template-columns: 3.4em 1fr auto; gap: 2px 8px; text-align: left; align-items: baseline; white-space: normal; }
+  #list .num, #list .sub { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+  #list .name { font-weight: 600; overflow-wrap: anywhere; }
+  #list .freq { font-variant-numeric: tabular-nums; }
+  #list .sub { grid-column: 2 / -1; }
+  #list .edited { border-color: var(--lcd); }
+  #list .edited .num { color: var(--lcd); }
+  #list p { color: var(--dim); text-align: center; margin: 2rem 1rem; }
+  header { position: relative; }
+  #menu { position: absolute; right: 0; top: calc(100% + 6px); display: grid; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px #000a; }
+  #menu[hidden] { display: none; }
+  #menu button { text-align: left; }
+  dialog { width: min(94vw, 460px); color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  dialog::backdrop { background: #000a; }
+  form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  form label { display: grid; gap: 4px; font-size: 13px; color: var(--dim); align-content: start; }
+  form input, form select { background: var(--bg); width: 100%; font-size: 16px; }
+  form .wide { grid-column: 1 / -1; }
+  form .check { display: flex; align-items: center; gap: 10px; font-size: 16px; color: var(--text); }
+  form .check input { width: 20px; height: 20px; accent-color: var(--lcd); }
+  #warn { color: var(--lcd); font-size: 14px; margin: 0; }
+  #warn.err { color: var(--bad); }
+  #warn:empty { display: none; }
+  #del { margin-right: auto; color: var(--bad); }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; color: var(--dim); }
+  summary { color: var(--dim); margin-top: 16px; }
+</style>
+</head>
+<body>
+<div id="top">
+  <header>
+    <h1>Blue950</h1>
+    <button id="read">Read radio</button>
+    <button id="write" disabled>Write</button>
+    <button id="more" aria-label="More" aria-expanded="false">⋯</button>
+    <div id="menu" hidden>
+      <button id="backup">Save a backup</button>
+      <button id="restore">Channels from a backup…</button>
+      <button id="import">Add channels from a CSV…</button>
+      <button id="export">Save channels as CSV</button>
+      <button id="undo">Undo the last write</button>
+      <button id="discard">Discard my edits</button>
+      <button id="layout"></button>
+      <button id="savelog">Save the log</button>
+    </div>
+  </header>
+  <div id="status" role="status">Turn on the radio and its Bluetooth, close the phone app, then tap Read radio.</div>
+  <progress id="bar" value="0" max="1" hidden aria-label="Progress"></progress>
+  <div class="row">
+    <input id="search" type="search" placeholder="Search name or frequency" aria-label="Search">
+    <select id="zone" aria-label="Zone"></select>
+    <button id="add" disabled>＋ Add</button>
+  </div>
+</div>
+<main id="list"></main>
+<details><summary>Log</summary><pre id="log"></pre></details>
+<input type="file" id="file" hidden>
+
+<dialog id="dlg"><form id="form" novalidate>
+  <label class="wide">Name<input name="name" maxlength="12" autocomplete="off" autocapitalize="characters"></label>
+  <label>Receive (MHz)<input name="rx" inputmode="decimal" autocomplete="off"></label>
+  <label>Mode<select name="mode"><option>FM<option>NFM<option>AM</select></label>
+  <label>Transmit<select name="txKind"><option value="same">Same frequency<option value="+">Repeater +<option value="-">Repeater −<option value="other">Another frequency<option value="off">Off (listen only)</select></label>
+  <label><span id="txLabel">Offset (MHz)</span><input name="tx" inputmode="decimal" autocomplete="off"></label>
+  <label>Transmit tone<select name="txTone"></select></label>
+  <label>Receive tone<select name="rxTone"></select></label>
+  <label>Power<select name="power"><option>High<option>Medium<option>Low</select></label>
+  <label>Zone<select name="zone"></select></label>
+  <label>Channel in zone<input name="num" inputmode="numeric" autocomplete="off"></label>
+  <label class="check"><input type="checkbox" name="scan">Include in scan</label>
+  <p id="warn" class="wide" role="alert"></p>
+  <div class="row wide"><button type="button" id="del">Delete</button><button type="button" id="cancel">Cancel</button><button class="on">Save</button></div>
+</form></dialog>
+
+<script type="module">
+// Bump ?v= whenever rt950.js changes, or a browser may pair the old one with this page.
+import { Rt950, CHANNELS, CHANNEL_BYTES, CHANNEL_SIZE, DCS, record, isEmpty, isHam, changedBlocks, changedChannels, keepEdits,
+  parseChannels, encodeChannel, fromChirpCsv, addChannels, toChirpCsv, toneText } from './rt950.js?v=1';
+
+const $ = id => document.getElementById(id);
+const f = $('form').elements;
+const uuid = s => `0000${s}-0000-1000-8000-00805f9b34fb`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Sent once per connection; the radio ignores everything else until it gets this.
+const UNLOCK = Uint8Array.from('3F3F3F3F022E171D5E57252F57136256044B2342'.match(/../g), h => parseInt(h, 16));
+const demo = new URLSearchParams(location.search).has('demo');
+let device = null, fake = null, working = false;
+let full = null; // everything from the last read on this page, for a backup
+
+const log = s => { $('log').textContent += `${new Date().toLocaleTimeString()}  ${s}\n`; };
+const status = (s, err) => { $('status').textContent = s; $('status').className = err ? 'err' : ''; };
+
+// ---- What this device remembers ----
+// base: the radio's channels as last read. mem: the same with your edits.
+// undo: the channels before the last write. backedUp: a backup has been saved.
+// stuck: a write began and hasn't been checked, so `mem` is right and the radio may not be.
+// The app's first name. Renaming these would lose saved edits.
+const KEY = demo ? 'channelpad-demo' : 'channelpad';
+const pack = b => b && btoa(String.fromCharCode(...b)), unpack = t => t && Uint8Array.from(atob(t), c => c.charCodeAt(0));
+let s = null, perZone = +localStorage.getItem('channelpad-zones') || 99;
+try {
+  s = JSON.parse(localStorage.getItem(KEY));
+  if (s) for (const k of ['base', 'mem', 'undo']) s[k] = unpack(s[k]);
+} catch { s = null; }
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ ...s, base: pack(s.base), mem: pack(s.mem), undo: pack(s.undo) })); }
+  catch (e) { log(`Couldn’t remember this on the device: ${e.message}`); }
+}
+
+// ---- Bluetooth ----
+// Asking for a device only works right after a tap, so this comes before any question.
+async function choose() {
+  if (demo) return;
+  if (!navigator.bluetooth) throw new Error('This browser has no Bluetooth. Use Chrome or Edge, or the Bluefy app on an iPhone.');
+  device ??= await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [uuid('ffe0')] });
+}
+
+async function openRadio() {
+  if (demo) {
+    const { FakeRadio } = await import('./sim.js');
+    const radio = fake ??= new FakeRadio();
+    return { link: radio, attach: rt => { radio.onData = b => rt.feed(b); }, close() {} };
+  }
+  log(`Radio: ${device.name || '(no name)'}`);
+  status('Connecting…');
+  let rt = null, rx = 0, data;
+  const onData = e => {
+    const v = e.target.value, b = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+    rx += b.length;
+    if (rt) rt.feed(b);
+  };
+  const connect = async () => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const server = await device.gatt.connect();
+        const svc = await server.getPrimaryService(uuid('ffe0')).catch(() => { throw new Error('This device doesn’t look like the radio. Reload the page to choose another.'); });
+        const unlock = await svc.getCharacteristic(uuid('ff31'));
+        data = await svc.getCharacteristic(uuid('ffe1'));
+        data.addEventListener('characteristicvaluechanged', onData);
+        await data.startNotifications();
+        rx = 0;
+        await (unlock.writeValueWithResponse ? unlock.writeValueWithResponse(UNLOCK) : unlock.writeValue(UNLOCK));
+        await sleep(600);
+        log(rx ? 'Connected and unlocked.' : 'Connected; no answer to the unlock, trying anyway.');
+        return;
+      } catch (e) {
+        log(`Connect try ${attempt}: ${e.message}`);
+        data?.removeEventListener('characteristicvaluechanged', onData);
+        device.gatt.disconnect();
+        if (attempt === 6) throw e;
+        await sleep(1500);
+      }
+    }
+  };
+  try { await connect(); }
+  catch (e) { device = null; throw e; } // let the next tap choose again
+  return {
+    link: {
+      async write(bytes) {
+        for (let i = 0; i < bytes.length; i += 20) {
+          const part = bytes.slice(i, i + 20);
+          await (data.writeValueWithoutResponse ? data.writeValueWithoutResponse(part) : data.writeValue(part));
+        }
+      },
+      async reopen() {
+        data.removeEventListener('characteristicvaluechanged', onData);
+        device.gatt.disconnect();
+        await sleep(1500);
+        await connect();
+      },
+    },
+    attach(r) { rt = r; device.ongattserverdisconnected = () => r.drop(); if (!device.gatt.connected) r.drop(); },
+    close() { data.removeEventListener('characteristicvaluechanged', onData); device?.gatt.disconnect(); },
+  };
+}
+
+// Connects, runs one job on the radio, and always disconnects.
+async function withRadio(verb, job) {
+  const radio = await openRadio();
+  try {
+    const rt = new Rt950(radio.link, {
+      log,
+      progress: (n, total) => { $('bar').hidden = false; $('bar').max = total; $('bar').value = n; status(`${verb}… ${Math.round(n / total * 100)}%`); },
+    });
+    radio.attach(rt);
+    status('Talking to the radio…');
+    const result = await job(rt);
+    await sleep(500);
+    return result;
+  } finally {
+    radio.close();
+    $('bar').hidden = true;
+  }
+}
+
+async function busy(job) {
+  working = true;
+  render();
+  window.onbeforeunload = e => e.preventDefault();
+  // Not awaited: choosing the radio has to come straight after the tap.
+  const wake = navigator.wakeLock?.request('screen').catch(() => null);
+  try { await job(); }
+  catch (e) {
+    log(`Stopped: ${e.message}`);
+    status(e.name === 'NotFoundError' ? 'No radio chosen.'
+      : /Programming request/.test(e.message) ? 'Connected, but the radio didn’t answer. Turn it off and on, then try again.'
+      : s?.stuck ? `The write didn’t finish (${e.message}). Turn the radio off and on, tap Read radio, then Write. Your channels are safe here.`
+      : e.message, e.name !== 'NotFoundError');
+  } finally {
+    wake?.then(w => w?.release());
+    window.onbeforeunload = null;
+    working = false;
+    render();
+  }
+}
+
+$('read').onclick = () => busy(async () => {
+  await choose();
+  const got = await withRadio('Reading', rt => rt.readAll());
+  if (got.model !== 'RT-950') throw new Error(`This radio says it is “${got.model}”. Blue950 only works with RT-950 Pro hardware.`);
+  const now = got.mem.slice(0, CHANNEL_BYTES);
+  if (!s?.stuck && parseChannels(got).some(c => c.bad)) throw new Error('Some channels don’t make sense, so this radio may store them differently. Nothing was changed.');
+  full = got;
+  s = { ...s, model: got.model, base: now, mem: !s ? now.slice() : s.stuck ? s.mem : keepEdits(s.base, s.mem, now), stuck: false };
+  save();
+  status(`Read ${parseChannels({ mem: now }).length} channels.${s.backedUp ? '' : ' Now tap ⋯, then Save a backup. That unlocks writing.'}`);
+  log($('status').textContent);
+});
+
+$('write').onclick = () => busy(async () => {
+  await choose();
+  const want = s.mem.slice(), before = s.base, changed = changedChannels(before, want), addrs = changedBlocks(before, want);
+  const names = changed.slice(0, 8).map(i => `${label(i)}  ${isEmpty(want, i) ? 'deleted' : describe(want, i)}`);
+  if (changed.length > 8) names.push(`and ${changed.length - 8} more`);
+  if (!confirm(`Write ${count(changed.length)} to the radio?\n\n${names.join('\n')}\n\nKeep the radio on and close by.`)) return status('Nothing was written.');
+  await withRadio('Writing', rt => rt.writeChannels(s.model, before, want, () => { s.stuck = true; save(); }));
+  log(`Wrote ${addrs.length} blocks; the radio confirmed each one.`);
+  status('Written. Waiting for the radio, then checking it…');
+  await sleep(demo ? 100 : 8000);
+  const wrong = await withRadio('Checking', rt => rt.checkChannels(want, addrs));
+  if (wrong) throw new Error(`${wrong} blocks don’t match.`);
+  s = { ...s, base: want, undo: before, stuck: false };
+  full?.mem.set(want); // so a backup saved now is up to date
+  save();
+  status(`Done. ${count(changed.length)} written and checked.`);
+  log($('status').textContent);
+});
+
+// ---- The list ----
+const count = n => `${n} channel${n === 1 ? '' : 's'}`;
+const label = i => `${Math.floor(i / perZone) + 1}-${i % perZone + 1}`;
+const mhz = hz => (hz / 1e6).toFixed(5).replace(/0{1,2}$/, '');
+const describe = (mem, i) => { const c = channelAt(mem, i); return `${c.name || '(no name)'} ${mhz(c.rx)}`; };
+const channelAt = (mem, i) => parseChannels({ mem }).find(c => c.ch === i + 1);
+
+function render() {
+  const edits = s ? changedChannels(s.base, s.mem) : [], edited = new Set(edits);
+  for (const b of document.querySelectorAll('#top button')) b.disabled = working;
+  for (const id of ['add', 'import', 'export', 'restore']) $(id).disabled ||= !s;
+  $('backup').disabled ||= !full;
+  $('undo').disabled ||= !s?.undo;
+  $('discard').disabled ||= !edits.length;
+  $('write').disabled ||= !edits.length || !s.backedUp;
+  $('write').textContent = edits.length ? `Write ${edits.length}` : 'Write';
+  $('write').classList.toggle('on', !$('write').disabled);
+  $('layout').textContent = perZone === 99 ? 'Zones: 10 of 99 (firmware 0.24+)' : 'Zones: 15 of 64 (older firmware)';
+  $('list').inert = working;
+  if (!s) return;
+
+  const q = $('search').value.trim().toLowerCase(), z = +$('zone').value;
+  const rows = parseChannels(s).filter(c => (!z || Math.floor((c.ch - 1) / perZone) === z - 1) && (!q || `${c.name} ${mhz(c.rx)}`.toLowerCase().includes(q)));
+  $('list').replaceChildren(...rows.map(c => {
+    const b = document.createElement('button'), add = (cls, text) => b.appendChild(Object.assign(document.createElement('span'), { className: cls, textContent: text }));
+    b.dataset.i = c.ch - 1;
+    if (edited.has(c.ch - 1)) b.className = 'edited';
+    const d = c.tx - c.rx, tones = [toneText(c.txTone) && `TX ${toneText(c.txTone)}`, toneText(c.rxTone) && `RX ${toneText(c.rxTone)}`];
+    add('num', label(c.ch - 1));
+    add('name', c.name || '(no name)');
+    add('freq', mhz(c.rx));
+    add('sub', [!c.txOn || c.tx === null ? 'Listen only' : !d ? 'Simplex' : Math.abs(d) < 20e6 ? `${d > 0 ? '+' : '−'}${Math.abs(d) / 1e6}` : `TX ${mhz(c.tx)}`,
+      ...tones, c.am ? 'AM' : c.narrow && 'Narrow', c.power !== 'High' && `${c.power} power`, !c.scan && 'Not scanned'].filter(Boolean).join(' · '));
+    return b;
+  }));
+  if (!rows.length) $('list').appendChild(Object.assign(document.createElement('p'), { textContent: q ? 'No channels match.' : 'No channels here yet.' }));
+}
+$('search').oninput = $('zone').onchange = render;
+
+function zones() {
+  const n = Math.ceil(CHANNELS / perZone), opts = [...Array(n).keys()].map(i => new Option(`Zone ${i + 1}`, i + 1));
+  f.zone.replaceChildren(...opts.map(o => o.cloneNode(true)));
+  $('zone').replaceChildren(new Option('All zones', 0), ...opts);
+}
+
+// ---- Editing one channel ----
+const CTCSS = ('67.0 69.3 71.9 74.4 77.0 79.7 82.5 85.4 88.5 91.5 94.8 97.4 100.0 103.5 107.2 110.9 114.8 118.8 123.0 127.3 131.8 136.5 141.3 146.2 '
+  + '151.4 156.7 159.8 162.2 165.5 167.9 171.3 173.8 177.3 179.9 183.5 186.2 189.9 192.8 196.6 199.5 203.5 206.5 210.7 218.1 225.7 229.1 233.6 241.8 250.3 254.1').split(' ');
+const TONES = [...CTCSS, ...DCS.map(c => `D${c}N`), ...DCS.map(c => `D${c}I`)];
+const toTone = t => !t ? null : t[0] === 'D' ? { dcs: t.slice(1, 4), pol: t[4] === 'I' ? 'R' : 'N' } : { hz: t };
+const setTone = (el, t) => {
+  el.replaceChildren(new Option('None', ''), ...(!t || TONES.includes(t) ? TONES : [t, ...TONES]).map(x => new Option(x)));
+  el.value = t;
+};
+// What was typed, in Hz, on the radio's 10 Hz steps. NaN if it isn't a number.
+const hz = el => el.value.trim() ? Math.round(el.value.replace(',', '.') * 1e5) * 10 : NaN;
+let at = null, isNew = false;
+
+function edit(i) {
+  at = i;
+  isNew = isEmpty(s.mem, i);
+  const c = isNew ? { name: '', rx: NaN, tx: NaN, txOn: true, txTone: null, rxTone: null, power: 'High', scan: true } : channelAt(s.mem, i);
+  const d = c.tx - c.rx;
+  f.name.value = c.name;
+  f.rx.value = isNew ? '' : mhz(c.rx);
+  f.mode.value = c.am ? 'AM' : c.narrow ? 'NFM' : 'FM';
+  f.txKind.value = isNew ? 'same' : !c.txOn || c.tx === null ? 'off' : !d ? 'same' : Math.abs(d) >= 20e6 ? 'other' : d > 0 ? '+' : '-';
+  f.tx.value = { '+': d / 1e6, '-': -d / 1e6, other: mhz(c.tx) }[f.txKind.value] ?? '';
+  setTone(f.txTone, toneText(c.txTone));
+  setTone(f.rxTone, toneText(c.rxTone));
+  f.power.value = c.power;
+  f.scan.checked = c.scan;
+  f.zone.value = Math.floor(i / perZone) + 1;
+  f.num.value = i % perZone + 1;
+  $('del').hidden = isNew;
+  check();
+  $('dlg').showModal();
+}
+
+const txOf = rx => ({ same: rx, off: null, '+': rx + hz(f.tx), '-': rx - hz(f.tx), other: hz(f.tx) })[f.txKind.value];
+function check() {
+  const kind = f.txKind.value, tx = txOf(hz(f.rx));
+  f.tx.parentElement.style.visibility = kind === 'same' || kind === 'off' ? 'hidden' : '';
+  $('txLabel').textContent = kind === 'other' ? 'Transmit (MHz)' : 'Offset (MHz)';
+  $('warn').className = 'wide';
+  $('warn').textContent = tx && !isHam(tx) ? 'This transmits outside the US ham bands. Choose Off unless you’re licensed for it with this radio.' : '';
+}
+$('form').oninput = e => {
+  if (e.target === f.txKind) {
+    const rx = hz(f.rx) / 1e6;
+    f.tx.value = !'+-'.includes(f.txKind.value) ? '' : rx >= 420 ? 5 : rx >= 222 ? 1.6 : 0.6;
+  }
+  check();
+};
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  try {
+    const rx = hz(f.rx), tx = txOf(rx), to = (f.zone.value - 1) * perZone + +f.num.value - 1;
+    const ok = v => v >= 18e6 && v < 1000e6;
+    if (!ok(rx)) throw new Error('Enter a receive frequency from 18 to 999 MHz.');
+    if (tx !== null && !ok(tx)) throw new Error('Check the transmit frequency or offset.');
+    if (!(Number.isInteger(+f.num.value) && +f.num.value >= 1 && +f.num.value <= perZone && to < CHANNELS)) throw new Error('That channel number isn’t in this zone.');
+    if (isNew && !isEmpty(s.mem, to)) throw new Error('That channel is already in use.');
+    const rec = encodeChannel({ name: f.name.value.trim(), rx, tx, txOn: tx !== null, txTone: toTone(f.txTone.value), rxTone: toTone(f.rxTone.value),
+      power: f.power.value, scan: f.scan.checked, am: f.mode.value === 'AM', narrow: f.mode.value === 'NFM' }, record(s.mem, at));
+    // Moving to a channel that's in use swaps the two.
+    s.mem.set(record(s.mem, to).slice(), at * CHANNEL_SIZE);
+    s.mem.set(rec, to * CHANNEL_SIZE);
+    done();
+  } catch (err) { $('warn').textContent = err.message; $('warn').className = 'wide err'; }
+};
+function done(note) {
+  save();
+  if ($('dlg').open) $('dlg').close();
+  const n = changedChannels(s.base, s.mem).length;
+  status(note ?? (!n ? 'Same as the radio.' : s.backedUp ? `${count(n)} to write to the radio.` : `${count(n)} changed. To write, first read the radio and save a backup.`));
+  render();
+}
+$('del').onclick = () => { s.mem.fill(0xFF, at * CHANNEL_SIZE, (at + 1) * CHANNEL_SIZE); done(); };
+$('cancel').onclick = () => $('dlg').close();
+$('list').onclick = e => { const b = e.target.closest('button'); if (b) edit(+b.dataset.i); };
+$('add').onclick = () => {
+  const z = +$('zone').value, from = z ? (z - 1) * perZone : 0, to = z ? Math.min(from + perZone, CHANNELS) : CHANNELS;
+  for (let i = from; i < to; i++) if (isEmpty(s.mem, i)) return edit(i);
+  status('No empty channels here.', true);
+};
+
+// ---- The ⋯ menu ----
+const menu = open => { $('menu').hidden = !open; $('more').setAttribute('aria-expanded', open); };
+$('more').onclick = e => { e.stopPropagation(); menu($('menu').hidden); };
+document.addEventListener('click', () => menu(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
+
+// Phones get the share sheet (a download link does nothing in Bluefy); computers get a download.
+async function saveFile(data, ext) {
+  const file = new File([data], `blue950_${new Date().toLocaleString('sv').replace(' ', '_').replace(/:/g, '-')}.${ext}`);
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return true; }
+    catch (e) { if (e.name !== 'AbortError') status(`Saving failed: ${e.message}`, true); return false; }
+  }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return true;
+}
+$('backup').onclick = async () => {
+  if (!await saveFile(new Blob([full.mem, full.aprs]), 'bin')) return;
+  s.backedUp = true;
+  done('Backup saved. Check that you can find the file before you write.');
+};
+$('export').onclick = () => saveFile(toChirpCsv(parseChannels(s)), 'csv');
+$('savelog').onclick = () => saveFile($('log').textContent, 'txt');
+$('undo').onclick = () => { s.mem = s.undo.slice(); done(); };
+$('discard').onclick = () => { if (confirm('Discard every edit that isn’t on the radio yet?')) { s.mem = s.base.slice(); done(); } };
+$('layout').onclick = () => { perZone = perZone === 99 ? 64 : 99; localStorage.setItem('channelpad-zones', perZone); zones(); render(); };
+
+function pick(accept, use) {
+  $('file').accept = accept;
+  $('file').value = '';
+  $('file').onchange = async () => { try { await use($('file').files[0]); } catch (e) { status(e.message, true); } };
+  $('file').click();
+}
+$('restore').onclick = () => pick('.bin', async file => {
+  const b = new Uint8Array(await file.arrayBuffer());
+  if (b.length !== 0x10080 || parseChannels({ mem: b }).some(c => c.bad)) throw new Error('That isn’t a backup from this app.');
+  s.mem = b.slice(0, CHANNEL_BYTES);
+  done();
+});
+$('import').onclick = () => pick('.csv,text/csv', async file => {
+  const { channels, skipped, listenOnly } = fromChirpCsv(await file.text()), z = +$('zone').value;
+  const { mem, added, already, noRoom } = addChannels(s.mem, channels, z ? (z - 1) * perZone : 0);
+  s.mem = mem;
+  done([`Added ${count(added)}.`, already && `${already} already here or repeated.`, skipped && `${skipped} the radio can’t receive.`,
+    listenOnly && `${listenOnly} outside the US ham bands, so listen only.`, noRoom && `${noRoom} didn’t fit.`].filter(Boolean).join(' '));
+});
+
+zones();
+render();
+if (s) status(s.stuck ? 'The last write wasn’t checked. Tap Read radio, then Write if anything is left.'
+  : changedChannels(s.base, s.mem).length ? 'You have edits that aren’t on the radio yet.' : 'These are the channels from your last read.');
+</script>
+</body>
+</html>
