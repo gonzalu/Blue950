@@ -8,12 +8,14 @@ and write them back. No cable, no account.
 
 **Open it: https://gonzalu.github.io/Blue950/**
 
+**Watch the walkthrough (3 minutes): https://youtu.be/puw_Kwg2wRw**
+
 These radios share the same hardware, as does the Bajeton BJ-9000, but only the
 Trivox has been tested. Blue950 is for the original firmware, not for Ferrite,
 nicFW or other replacements.
 
 <p align="center">
-  <img src="docs/demo.gif" width="270" alt="Renaming a channel, setting it to low power, then writing the changes to the radio">
+  <img src="docs/demo.gif" width="270" alt="Finding repeaters near a ZIP code, changing a channel, then writing the changes to the radio">
   &nbsp;
   <img src="docs/channels.png" width="270" alt="The channel list, with two changed channels outlined and a Write 2 button">
   &nbsp;
